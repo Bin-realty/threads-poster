@@ -244,7 +244,7 @@ body.nologin nav.tabs,body.nologin .pane{display:none!important}
     <button class="tab" role="tab" id="tab-sales" data-tab="sales" aria-selected="true">銷售 <small id="n-sales">–</small></button>
     <button class="tab" role="tab" id="tab-dev" data-tab="dev" aria-selected="false">庫存 <small id="n-dev">–</small></button>
     <button class="tab" role="tab" id="tab-cal" data-tab="cal" aria-selected="false">行程 <small id="n-cal">–</small></button>
-    <button class="tab" role="tab" id="tab-post" data-tab="post" aria-selected="false">Threads <small id="n-post">–</small></button>
+    <button class="tab" role="tab" id="tab-post" data-tab="post" aria-selected="false" hidden>Threads <small id="n-post">–</small></button>
   </nav>
 
   <div class="pane" id="pane-sales">
@@ -290,7 +290,7 @@ body.nologin nav.tabs,body.nologin .pane{display:none!important}
   </div>
 
   <div class="pane" id="pane-dev" hidden>
-    <div class="secthead"><h2>我的庫存物件</h2><button class="primary" id="btn-addlst">新增物件</button></div>
+    <div class="secthead"><h2>我的庫存物件</h2><div class="row"><button type="button" class="small" id="btn-pubsync" title="把庫存的對外規格送到品牌站物件頁">同步到品牌站</button><button class="primary" id="btn-addlst">新增物件</button></div></div>
     <p class="hint">自己開發、委託在手上的物件。售價是對外開價，屋主底價只在這裡看得到。要給客人的 PDF 售資，跟 Claude 說「給我 ○○ 的售資」。</p>
     <div class="filters" id="lst-filters">
       <button class="chip" data-st="" aria-pressed="true">全部</button>
@@ -322,7 +322,7 @@ body.nologin nav.tabs,body.nologin .pane{display:none!important}
   </div>
 
   <div class="pane" id="pane-post" hidden>
-    <div class="secthead"><h2>Threads 生成系統</h2><div class="row"><button type="button" class="small" id="btn-pubsync">同步物件規格</button><a class="tbin" href="https://bin-realty.github.io/threads-poster/" target="_blank" rel="noopener">打開 Threads-Bin</a></div></div>
+    <div class="secthead"><h2>Threads 生成系統</h2><div class="row"><a class="tbin" href="https://bin-realty.github.io/threads-poster/" target="_blank" rel="noopener">打開 Threads-Bin</a></div></div>
     <p class="hint">文案在 Claude Code 寫好會出現在下面，按「發到 Threads-Bin」再到那邊挑照片、排程。排程、發送、數據、刪文都在 Threads-Bin。</p>
     <div class="pseg" id="post-seg" role="tablist" aria-label="發脆分類">
       <button type="button" data-v="posts" aria-pressed="true">貼文</button>
@@ -595,7 +595,7 @@ function showTab(t){
   try{localStorage.setItem("tab",t);}catch(e){}
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
-(()=>{const T=["sales","dev","cal","post"]; let t=location.hash.slice(1); if(!T.includes(t)){try{t=localStorage.getItem("tab")||"sales";}catch(e){t="sales";}} showTab(T.includes(t)?t:"sales");})();
+(()=>{const T=["sales","dev","cal"]; let t=location.hash.slice(1); if(!T.includes(t)){try{t=localStorage.getItem("tab")||"sales";}catch(e){t="sales";}} showTab(T.includes(t)?t:"sales");})();
 
 /* ===== 庫存物件 ===== */
 const PROP_TYPES=["社區大樓","社區華廈","公寓社區","透天/別墅","收租透套","商辦大樓","土地"];
@@ -1492,6 +1492,7 @@ function coCleanText(j){
   "比對用的規格：\n"+(j.spec||"");
 }
 async function coCleanup(c){
+  return true; /* 2026-12-04 聖斌砍掉 Threads：刪同事物件不再去清貼文 */
   const now=new Date().toISOString();
   const job={coId:c.id,code:c.code||"",name:coName(c),ask:c.ask||"",agent:[c.agent,c.agentPhone].filter(kn).join(" "),spec:specCo(c),status:"待清理",at:now};
   try{ await db.collection("coCleanup").doc(c.id).set(job); }catch(e){}
@@ -1518,7 +1519,7 @@ async function coCleanBin(j){
     return true;
   }catch(e){ fireErr=errTxt(e); return false; }
 }
-const coDelMsg=(c,ok)=>"已刪除 "+coName(c)+(ok?"，Threads-Bin 的草稿也清掉了（已發的脆約 1–3 分鐘從 Threads 刪除）。":"，但 Threads-Bin 沒清成功（"+fireErr+"），請按下方「重試」。");
+const coDelMsg=(c,ok)=>"已刪除 "+coName(c)+(true?"。":ok?"，Threads-Bin 的草稿也清掉了（已發的脆約 1–3 分鐘從 Threads 刪除）。":"，但 Threads-Bin 沒清成功（"+fireErr+"），請按下方「重試」。");
 function renderCoClean(){
   const box=$("#co-clean"); if(!box) return; box.replaceChildren();
   const recent=Date.now()-24*3600e3;
@@ -1715,6 +1716,7 @@ async function loadData(){
 /* Threads-Bin 的現況：草稿狀態、數據、留言、縮圖（以 threads-poster 為準，只疊在畫面上，不回寫） */
 let TB={drafts:{},stats:null,comments:null,rlog:{},handled:new Set(),thumbs:{},sync:new Set(),ok:false,at:0};
 async function tbSync(){
+  TB.ok=true; return; /* 2026-12-04 聖斌砍掉 Threads：不再讀 Threads-Bin 的草稿、數據、留言 */
   const tr=await gh(POST_REPO,"/git/trees/main?recursive=1"); const paths=((tr&&tr.tree)||[]).filter(x=>x.type==="blob");
   const thumbs={}; paths.forEach(x=>{ const m=x.path.match(/^listings\/([^/]+)\/thumbs\/[^/]+\.jpg$/); if(m)(thumbs[m[1]]=thumbs[m[1]]||[]).push(x.path); }); Object.values(thumbs).forEach(a=>a.sort());
   const ids=new Set([...(DB.posts||new Map()).keys()]), drafts={};
@@ -1859,7 +1861,7 @@ $("#pbtn-panel").addEventListener("click",async()=>{
 $("#btn-pubsync").addEventListener("click",async()=>{
   const b=$("#btn-pubsync"); if(!db) return; b.disabled=true;
   const pub=listings.filter(postableOf).map(l=>({code:l.code,name:l.community||l.projectName||"",ask:l.ask||"",askWan:askWan(l),layout:l.layout||"",spec:specBlock(l),photos:String(l.photos||"").trim()}));
-  try{ await db.collection("jobs").doc("pubListings").set({at:new Date().toISOString(),listings:pub}); let ok=true; try{ await writeJSON(POST_REPO,"data/listings.json",()=>({updated_at:tw(),listings:pub}),"追蹤台同步物件規格 "+pub.length+" 筆"); }catch(e){ ok=false; fireErr=errTxt(e); } toast(ok?"已送出 "+pub.length+" 個物件規格，Threads-Bin 重新整理就會更新。":"已存，但沒送到 Threads-Bin（"+fireErr+"）"); }catch(e){ toast("沒存成功，請再試一次。"); }
+  try{ await db.collection("jobs").doc("pubListings").set({at:new Date().toISOString(),listings:pub}); let ok=true; try{ await writeJSON(POST_REPO,"data/listings.json",()=>({updated_at:tw(),listings:pub}),"追蹤台同步物件規格 "+pub.length+" 筆"); }catch(e){ ok=false; fireErr=errTxt(e); } toast(ok?"已送出 "+pub.length+" 個物件規格，品牌站物件頁約 1 分鐘後更新。":"已存，但沒送到 Threads-Bin（"+fireErr+"）"); }catch(e){ toast("沒存成功，請再試一次。"); }
   b.disabled=false;
 });
 $("#pbtn-unsched").addEventListener("click",async()=>{
