@@ -1280,7 +1280,7 @@ function renderCo(){
 }
 const BROKER=["台灣房屋","尚峰不動產"];
 const INTERNAL=/三瀛|獨家|未曝光|底價|內部|同業/;
-const SIGN="蘇聖斌☏ 0958-810-178\n台灣房屋松竹十一期\n尚峰不動產有限公司\n林建宏(103)00667\n營業員(111)416424";
+const SIGN="蘇聖斌｜0958-810-178 (LINE)\n台灣房屋_年度成交紀錄20戶\n松竹11期特許加盟店\n尚峰不動產有限公司\n林建宏（103）中市經紀字第00667號\n蘇聖斌（111）登字第416424號";
 const DEF_REPLY="想看格局圖、現場賞屋，留言「+1」，聖斌私訊給你 📩 官方LINE：line.me/R/ti/p/@a0888";
 const postableOf=l=>/委託中$|斡旋中/.test(l.stage||"")&&/photos\.(app\.goo\.gl|google\.com)/.test(String(l.photos||""));
 const lstOf=code=>listings.find(x=>x.code===code||x.id===code);
@@ -1357,7 +1357,7 @@ function postChecks(){
   if(r.length>500) add("bad","留言超過 500 字");
   BROKER.every(b=>t.includes(b))?add("ok","有標示經紀業（台灣房屋／尚峰不動產）"):add("bad","缺經紀業標示：要有「台灣房屋」和「尚峰不動產」");
   /蘇聖斌/.test(t)?add("ok","有署名蘇聖斌"):add("bad","沒有署名「蘇聖斌」");
-  (/林建宏/.test(t)&&/00667/.test(t)&&/416424/.test(t))?add("ok","有經紀人、營業員證號"):add("bad","缺證號：經紀人 林建宏 (103)00667、營業員 蘇聖斌 (111)416424");
+  (/林建宏/.test(t)&&/00667/.test(t)&&/416424/.test(t))?add("ok","有經紀人、營業員證號"):add("bad","缺證號：林建宏（103）中市經紀字第00667號、蘇聖斌（111）登字第416424號");
   /line\.me\/R\/ti\/p\/@a0888/.test(r)?add("ok","留言有官方 LINE 連結"):add("warn","留言沒有官方 LINE 連結（line.me/R/ti/p/@a0888）");
   /line\.me|https?:\/\//.test(t)?add("warn","主文有外部連結，可能降低曝光；LINE 連結放留言"):null;
   !pCo&&/建坪[^｜\n]*坪/.test(t)&&!/含車位/.test(t)&&/車位/.test(String(l.parking||l.parkingNo||""))?add("bad","建坪沒有註明「（含車位）」，客人會誤以為室內那麼大"):null;
